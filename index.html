@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Absensi Siswa + Notifikasi WA</title>
+<style>
+  :root { --bg:#f4f6fb; --card:#fff; --text:#1d2433; --muted:#6b7280; --primary:#2563eb; --line:#e5e7eb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--text); }
+  header { background:var(--primary); color:#fff; padding:14px 20px; font-weight:600; }
+  main { max-width:960px; margin:20px auto; padding:0 14px; }
+  .tabs { display:flex; gap:8px; margin-bottom:14px; }
+  .tabs button { padding:8px 14px; border:1px solid var(--line); background:#fff; border-radius:8px; cursor:pointer; }
+  .tabs button.aktif { background:var(--primary); color:#fff; border-color:var(--primary); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
+  input, select { padding:8px 10px; border:1px solid var(--line); border-radius:8px; font-size:14px; }
+  button.primary { background:var(--primary); color:#fff; border:0; padding:9px 16px; border-radius:8px; cursor:pointer; font-size:14px; }
+  button.kecil { padding:4px 8px; font-size:12px; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { padding:8px 6px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
+  .status-group button { margin-right:4px; min-width:36px; padding:6px 0; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; font-weight:600; }
+  .status-group button.on-H { background:#16a34a; color:#fff; border-color:#16a34a; }
+  .status-group button.on-S { background:#f59e0b; color:#fff; border-color:#f59e0b; }
+  .status-group button.on-I { background:#0ea5e9; color:#fff; border-color:#0ea5e9; }
+  .status-group button.on-A { background:#dc2626; color:#fff; border-color:#dc2626; }
+  .muted { color:var(--muted); font-size:13px; }
+  .hasil { margin-top:10px; font-size:14px; }
+  .ok { color:#16a34a; } .gagal { color:#dc2626; }
+  .hidden { display:none; }
+  @media print {
+    body * { visibility: hidden; }
+    #areaCetak, #areaCetak * { visibility: visible; }
+    #areaCetak { position: absolute; left: 0; top: 0; width: 100%; border: 0; }
+    #areaCetak th, #areaCetak td { border: 1px solid #999; }
+  }
+</style>
+</head>
+<body>
+<header>Absensi Siswa + Notifikasi WA Orang Tua</header>
+<main>
+  <div class="tabs">
+    <button id="tab-absen" class="aktif" onclick="ganti('absen')">Absensi Harian</button>
+    <button id="tab-siswa" onclick="ganti('siswa')">Data Siswa</button>
+    <button id="tab-log" onclick="ganti('log')">Log WA</button>
+    <button id="tab-rekap" onclick="ganti('rekap')">Rekap</button>
+  </div>
+
+  <!-- ========== ABSENSI ========== -->
+  <section id="view-absen" class="card">
+    <div class="row">
+      <select id="kelasAbsen" onchange="muatAbsensi()"></select>
+      <input type="date" id="tanggal" onchange="muatAbsensi()" />
+      <label class="muted"><input type="checkbox" id="kirimWA" checked /> Kirim WA ke ortu</label>
+      <select id="kirimUntuk" multiple size="1" title="Status yang dikirimi WA">
+        <option value="S" selected>Sakit</option>
+        <option value="I" selected>Izin</option>
+        <option value="A" selected>Alpa</option>
+        <option value="H">Hadir</option>
+      </select>
+    </div>
+    <table>
+      <thead><tr><th>NIS</th><th>Nama</th><th>Status</th><th>Keterangan</th></tr></thead>
+      <tbody id="tbodyAbsen"></tbody>
+    </table>
+    <div class="row" style="margin-top:12px">
+      <button class="primary" onclick="simpanAbsensi()">Simpan & Kirim</button>
+      <button class="kecil" onclick="semuaHadir()">Tandai semua Hadir</button>
+    </div>
+    <div id="hasilAbsen" class="hasil"></div>
+  </section>
+
+  <!-- ========== DATA SISWA ========== -->
+  <section id="view-siswa" class="card hidden">
+    <div class="row">
+      <select id="kelasSiswa" onchange="muatSiswa()"></select>
+      <input id="tambahKelas" placeholder="Nama kelas baru, mis. XI TKJ 1" />
+      <button class="kecil" onclick="tambahKelas()">+ Kelas</button>
+    </div>
+    <div class="row">
+      <input id="nis" placeholder="NIS" size="10" />
+      <input id="nama" placeholder="Nama siswa" />
+      <input id="namaOrtu" placeholder="Nama orang tua/wali" />
+      <input id="waOrtu" placeholder="No WA ortu (08xxx)" />
+      <button class="primary" onclick="tambahSiswa()">Tambah</button>
+    </div>
+    <table>
+      <thead><tr><th>NIS</th><th>Nama</th><th>Orang tua</th><th>WA</th><th></th></tr></thead>
+      <tbody id="tbodySiswa"></tbody>
+    </table>
+  </section>
+
+  <!-- ========== LOG ========== -->
+  <section id="view-log" class="card hidden">
+    <table>
+      <thead><tr><th>Waktu</th><th>Siswa</th><th>Tujuan</th><th>Status</th></tr></thead>
+      <tbody id="tbodyLog"></tbody>
+    </table>
+  </section>
+  <!-- ========== REKAP ========== -->
+  <section id="view-rekap" class="card hidden">
+    <div class="row">
+      <select id="kelasRekap"></select>
+      <select id="modeRekap" onchange="gantiModeRekap()">
+        <option value="bulan">Per bulan</option>
+        <option value="semester">Per semester</option>
+      </select>
+      <input type="month" id="bulanRekap" />
+      <span id="semesterBox" class="row" style="display:none;margin:0">
+        <select id="semesterRekap">
+          <option value="ganjil">Ganjil</option>
+          <option value="genap">Genap</option>
+        </select>
+        <input type="number" id="tahunAjaranRekap" min="2000" max="2100" title="Tahun awal tahun ajaran" />
+        <span class="muted">/ tahun berikutnya</span>
+      </span>
+      <button class="primary" onclick="muatRekap()">Tampilkan</button>
+      <button class="kecil" onclick="unduhRekapCSV()">Unduh CSV</button>
+      <button class="kecil" onclick="cetakRekap()">Cetak / Simpan PDF</button>
+      <button class="primary" onclick="kirimRekapGrup()">Kirim ke Grup WA</button>
+    </div>
+    <div id="areaCetak">
+    <div id="judulRekap" class="muted" style="margin-bottom:8px"></div>
+    <table>
+      <thead><tr><th>No</th><th>NIS</th><th>Nama</th><th>H</th><th>S</th><th>I</th><th>A</th><th>Total hari</th><th>% Hadir</th></tr></thead>
+      <tbody id="tbodyRekap"></tbody>
+    </table>
+    </div>
+  </section>
+</main>
+
+<script>
+const LABEL = { H:'Hadir', S:'Sakit', I:'Izin', A:'Alpa' };
+const api = (url, opt) => fetch(url, opt).then(r => r.json());
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function ganti(view) {
+  ['absen','siswa','log','rekap'].forEach(v => {
+    document.getElementById('view-'+v).classList.toggle('hidden', v !== view);
+    document.getElementById('tab-'+v).classList.toggle('aktif', v === view);
+  });
+  if (view === 'log') muatLog();
+  if (view === 'rekap') muatRekap();
+  if (view === 'siswa') muatSiswa();
+}
+
+async function muatKelas() {
+  const kelas = await api('/api/kelas');
+  const opts = kelas.map(k => `<option value="${k.id}">${esc(k.nama)}</option>`).join('');
+  document.getElementById('kelasAbsen').innerHTML = opts;
+  document.getElementById('kelasSiswa').innerHTML = opts;
+  document.getElementById('kelasRekap').innerHTML = opts;
+  muatAbsensi();
+}
+
+function setStatusHTML(siswaId, status) {
+  return ['H','S','I','A'].map(s =>
+    `<button class="${status===s?'on-'+s:''}" onclick="pilihStatus(${siswaId},'${s}')">${s}</button>`
+  ).join('');
+}
+
+// status disimpan di atribut data-status pada baris
+function pilihStatus(siswaId, status) {
+  const row = document.querySelector(`tr[data-id="${siswaId}"]`);
+  row.dataset.status = status;
+  row.querySelector('.status-group').innerHTML = setStatusHTML(siswaId, status);
+}
+
+async function muatAbsensi() {
+  const kelasId = document.getElementById('kelasAbsen').value;
+  const tanggal = document.getElementById('tanggal').value || new Date().toISOString().slice(0,10);
+  document.getElementById('tanggal').value = tanggal;
+  if (!kelasId) return;
+  const rows = await api(`/api/absensi?kelas_id=${kelasId}&tanggal=${tanggal}`);
+  document.getElementById('tbodyAbsen').innerHTML = rows.map(r => `
+    <tr data-id="${r.siswa_id}" data-status="${r.status || 'H'}">
+      <td>${esc(r.nis)}</td>
+      <td>${esc(r.nama)}<div class="muted">${r.wa_ortu ? 'WA: '+esc(r.wa_ortu) : '<span class="gagal">WA ortu belum diisi</span>'}</div></td>
+      <td class="status-group">${setStatusHTML(r.siswa_id, r.status || 'H')}</td>
+      <td><input size="22" class="ket" value="${esc(r.keterangan)}" placeholder="opsional" /></td>
+    </tr>`).join('') || '<tr><td colspan="4" class="muted">Belum ada siswa di kelas ini</td></tr>';
+}
+
+function semuaHadir() {
+  document.querySelectorAll('#tbodyAbsen tr[data-id]').forEach(tr => pilihStatus(tr.dataset.id, 'H'));
+}
+
+async function simpanAbsensi() {
+  const kelasId = document.getElementById('kelasAbsen').value;
+  const tanggal = document.getElementById('tanggal').value;
+  const items = [...document.querySelectorAll('#tbodyAbsen tr[data-id]')].map(tr => ({
+    siswa_id: Number(tr.dataset.id),
+    status: tr.dataset.status,
+    keterangan: tr.querySelector('.ket').value.trim(),
+  }));
+  const kirimWA = document.getElementById('kirimWA').checked;
+  const kirimUntuk = [...document.getElementById('kirimUntuk').selectedOptions].map(o => o.value);
+
+  const hasilEl = document.getElementById('hasilAbsen');
+  hasilEl.textContent = 'Menyimpan' + (kirimWA ? ' dan mengirim WA, mohon tunggu...' : '...');
+
+  const res = await api('/api/absensi', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kelas_id: kelasId, tanggal, items, kirim_wa: kirimWA, kirim_untuk: kirimUntuk }),
+  });
+
+  if (res.error) { hasilEl.innerHTML = `<span class="gagal">${esc(res.error)}</span>`; return; }
+  const terkirim = (res.wa || []).filter(w => w.ok).length;
+  const gagal = (res.wa || []).filter(w => !w.ok).length;
+  hasilEl.innerHTML = `Tersimpan ${res.tersimpan} siswa.` +
+    (kirimWA ? ` WA terkirim: <span class="ok">${terkirim}</span>, gagal: <span class="gagal">${gagal}</span> (cek tab Log WA).` : '');
+}
+
+async function tambahKelas() {
+  const nama = document.getElementById('tambahKelas').value.trim();
+  if (!nama) return;
+  const res = await api('/api/kelas', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({nama}) });
+  if (res.error) return alert(res.error);
+  document.getElementById('tambahKelas').value = '';
+  muatKelas();
+}
+
+async function muatSiswa() {
+  const kelasId = document.getElementById('kelasSiswa').value;
+  if (!kelasId) return;
+  const rows = await api(`/api/siswa?kelas_id=${kelasId}`);
+  document.getElementById('tbodySiswa').innerHTML = rows.map(s => `
+    <tr>
+      <td>${esc(s.nis)}</td><td>${esc(s.nama)}</td><td>${esc(s.nama_ortu)}</td><td>${esc(s.wa_ortu)}</td>
+      <td><button class="kecil" onclick="hapusSiswa(${s.id})">Hapus</button></td>
+    </tr>`).join('') || '<tr><td colspan="5" class="muted">Belum ada siswa</td></tr>';
+}
+
+async function tambahSiswa() {
+  const body = {
+    nis: nis.value, nama: nama.value, nama_ortu: namaOrtu.value, wa_ortu: waOrtu.value,
+    kelas_id: document.getElementById('kelasSiswa').value,
+  };
+  const res = await api('/api/siswa', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  if (res.error) return alert(res.error);
+  ['nis','nama','namaOrtu','waOrtu'].forEach(id => document.getElementById(id).value = '');
+  muatSiswa();
+}
+
+async function hapusSiswa(id) {
+  if (!confirm('Hapus siswa ini beserta riwayat absensinya?')) return;
+  await api(`/api/siswa/${id}`, { method:'DELETE' });
+  muatSiswa();
+}
+
+async function muatLog() {
+  const rows = await api('/api/log_wa');
+  document.getElementById('tbodyLog').innerHTML = rows.map(l => `
+    <tr>
+      <td>${esc(l.waktu)}</td><td>${esc(l.nama)}</td><td>${esc(l.tujuan)}</td>
+      <td class="${l.status==='terkirim'?'ok':'gagal'}">${esc(l.status)}</td>
+    </tr>`).join('') || '<tr><td colspan="4" class="muted">Belum ada pengiriman</td></tr>';
+}
+
+let dataRekap = null;
+let paramRekap = null;
+
+function gantiModeRekap() {
+  const semester = document.getElementById('modeRekap').value === 'semester';
+  document.getElementById('semesterBox').style.display = semester ? 'flex' : 'none';
+  document.getElementById('bulanRekap').style.display = semester ? 'none' : '';
+}
+
+function initRekap() {
+  const now = new Date();
+  const bulanIni = now.getMonth() + 1;
+  document.getElementById('bulanRekap').value = now.toISOString().slice(0,7);
+  document.getElementById('tahunAjaranRekap').value = bulanIni >= 7 ? now.getFullYear() : now.getFullYear() - 1;
+  document.getElementById('semesterRekap').value = bulanIni >= 7 ? 'ganjil' : 'genap';
+  gantiModeRekap();
+}
+
+async function muatRekap() {
+  const kelasId = document.getElementById('kelasRekap').value;
+  const mode = document.getElementById('modeRekap').value;
+  if (!kelasId) return;
+
+  const q = new URLSearchParams({ kelas_id: kelasId, mode });
+  if (mode === 'bulan') {
+    q.set('bulan', document.getElementById('bulanRekap').value);
+  } else {
+    q.set('semester', document.getElementById('semesterRekap').value);
+    q.set('tahun_ajaran', document.getElementById('tahunAjaranRekap').value);
+  }
+
+  const res = await api('/api/rekap?' + q.toString());
+  if (res.error) return alert(res.error);
+
+  dataRekap = res;
+  paramRekap = Object.fromEntries(q);
+  document.getElementById('judulRekap').textContent =
+    `${res.label} — hari efektif tercatat: ${res.hari_efektif}`;
+  document.getElementById('tbodyRekap').innerHTML = res.siswa.map((s, i) => `
+    <tr>
+      <td>${i+1}</td><td>${esc(s.nis)}</td><td>${esc(s.nama)}</td>
+      <td>${s.H}</td><td>${s.S}</td><td>${s.I}</td><td>${s.A}</td>
+      <td>${s.total}</td>
+      <td>${s.persen_hadir === null ? '-' : s.persen_hadir + '%'}</td>
+    </tr>`).join('') || '<tr><td colspan="9" class="muted">Belum ada siswa</td></tr>';
+}
+
+function cetakRekap() {
+  if (!dataRekap) return alert('Tampilkan rekap terlebih dahulu');
+  window.print(); // pilih "Save as PDF" di dialog cetak untuk menyimpan PDF
+}
+
+async function kirimRekapGrup() {
+  if (!dataRekap || !paramRekap) return alert('Tampilkan rekap terlebih dahulu');
+  const kelasNama = document.getElementById('kelasRekap').selectedOptions[0]?.textContent || '';
+  if (!confirm(`Kirim rekap ${kelasNama} (${dataRekap.label}) ke grup WA sekolah?`)) return;
+
+  const res = await api('/api/rekap/kirim-grup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(paramRekap),
+  });
+  if (res.error) return alert(res.error);
+  alert(res.ok ? 'Rekap berhasil dikirim ke grup.' : 'Gagal mengirim rekap. Cek tab Log WA.');
+}
+
+function unduhRekapCSV() {
+  if (!dataRekap) return alert('Tampilkan rekap terlebih dahulu');
+  const baris = [['No','NIS','Nama','H','S','I','A','Total hari','% Hadir']];
+  dataRekap.siswa.forEach((s, i) =>
+    baris.push([i+1, s.nis, s.nama, s.H, s.S, s.I, s.A, s.total, s.persen_hadir ?? '']));
+  const csv = baris
+    .map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
+    .join('\n');
+  // BOM agar Excel membaca karakter UTF-8 dengan benar
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `rekap-${dataRekap.label.replace(/\s+/g, '-')}.csv`;
+  a.click();
+}
+
+document.getElementById('tanggal').value = new Date().toISOString().slice(0,10);
+initRekap();
+muatKelas();
+</script>
+</body>
+</html>
